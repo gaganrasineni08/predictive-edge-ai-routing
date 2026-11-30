@@ -64,6 +64,18 @@ class TriageEdgeCaseTests(unittest.TestCase):
         # A header that claims more tokens than survived is clamped to what is there.
         self.assertEqual(triage.decode(bytes([0x82, 9, 1])), "EMERGENCY_SOS: SOS")
 
+    def test_corrupted_or_truncated_utf8_decodes_without_crashing(self):
+        # Radio truncation mid-character or bit flips in raw/zlib packets should replace bad
+        # bytes rather than raising UnicodeDecodeError.
+        raw_emoji = triage.encode("hi 🙂", slm_enabled=False).encoded
+        self.assertIsInstance(triage.decode(raw_emoji[:-1]), str)
+
+        flagged = bytes([triage.RAW_FLAG]) + "नमस्ते".encode("utf-8")[:-1]
+        self.assertIsInstance(triage.decode(flagged), str)
+
+        corrupt_zlib = bytes([0x00, 0xFF, 0xFE, 0xFD])
+        self.assertIsInstance(triage.decode(corrupt_zlib), str)
+
 
 if __name__ == "__main__":
     unittest.main()

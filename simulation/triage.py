@@ -139,7 +139,7 @@ def _zlib(text: str) -> bytes:
 
 def _unzlib(blob: bytes) -> str:
     d = zlib.decompressobj(wbits=-15, zdict=_ZDICT)
-    return (d.decompress(blob) + d.flush()).decode("utf-8")
+    return (d.decompress(blob) + d.flush()).decode("utf-8", errors="replace")
 
 
 def encode(text: str, slm_enabled: bool = True) -> TriageResult:
@@ -166,7 +166,7 @@ def decode(blob: bytes) -> str:
         return ""
     head = blob[0]
     if head == 0xFF:
-        return blob[1:].decode("utf-8")
+        return blob[1:].decode("utf-8", errors="replace")
     if head & 0x80:
         intent = INTENT_FROM_CODE.get(head & 0x7F, INTENT_SOS)
         # A semantic SOS packet is [flags, n, n token ids, people]. Radio drops bytes, so a
@@ -181,8 +181,8 @@ def decode(blob: bytes) -> str:
         return s
     body = blob[1:]
     if head & RAW_FLAG:
-        return body.decode("utf-8")
+        return body.decode("utf-8", errors="replace")
     try:
         return _unzlib(body)
     except zlib.error:
-        return body.decode("utf-8")
+        return body.decode("utf-8", errors="replace")
