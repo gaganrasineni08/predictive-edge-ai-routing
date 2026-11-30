@@ -79,6 +79,53 @@ class TestRouting(unittest.TestCase):
         self.assertEqual(a.w, b.w)
         self.assertAlmostEqual(a.w[0], 2.0)
 
+    def test_federated_gossip_is_sample_weighted_and_respects_cooldown(self):
+        e = MeshSimulationEngine(node_count=2, seed=5, warmup_s=0, auto_traffic=False)
+        a, b = e.nodes["Node_01"], e.nodes["Node_02"]
+        a.w, b.w = [0.0] * 7, [4.0] * 7
+        a.n_samples, b.n_samples = 9, 29  # weighted 10 vs 30 -> merged = 3.0
+        e.sim_time = 100.0
+        e._gossip_fedavg(a, b)
+        self.assertEqual(e.fl_rounds, 1)
+        self.assertAlmostEqual(a.w[0], 3.0)
+        self.assertEqual(a.n_samples, 20)
+
+        # Within GOSSIP_COOLDOWN_S (30 s), another encounter must not trigger FL
+        e.sim_time += 5.0
+        b.w = [10.0] * 7
+        e._gossip_fedavg(a, b)
+        self.assertEqual(e.fl_rounds, 1)
+        self.assertAlmostEqual(a.w[0], 3.0)
+
+        # Past cooldown, gossip runs again
+        e.sim_time += e.GOSSIP_COOLDOWN_S
+        e._gossip_fedavg(a, b)
+        self.assertEqual(e.fl_rounds, 2)
+
+    def test_quarantined_node_excluded_from_federated_gossip(self):
+        e = MeshSimulationEngine(node_count=2, seed=5, warmup_s=0, auto_traffic=False)
+        a, b = e.nodes["Node_01"], e.nodes["Node_02"]
+        a.is_quarantined = True
+        a.w, b.w = [99.0] * 7, [1.0] * 7
+        e.sim_time = 100.0
+        e._gossip_fedavg(a, b)
+        self.assertEqual(e.fl_rounds, 0)
+        self.assertEqual(b.w, [1.0] * 7)
+
+    def test_long_range_enables_coded_links_beyond_1m_range(self):
+        gap = MeshSimulationEngine.BLE_RANGE_PX * 1.4
+        for lr, expect_link in ((False, False), (True, True)):
+            e = MeshSimulationEngine(node_count=2, seed=9, warmup_s=0, auto_traffic=False, long_range=lr)
+            e.nodes["Node_01"].x, e.nodes["Node_01"].y = 100.0, 100.0
+            e.nodes["Node_02"].x, e.nodes["Node_02"].y = 100.0 + gap, 100.0
+            e.update_topology()
+            if expect_link:
+                self.assertIn("Node_02", e.adj["Node_01"])
+                self.assertIn(frozenset(("Node_01", "Node_02")), e.coded)
+            else:
+                self.assertNotIn("Node_02", e.adj["Node_01"])
+                self.assertEqual(len(e.coded), 0)
+
     def test_no_learning_ablation_keeps_prior(self):
         e = MeshSimulationEngine(node_count=12, seed=6, learning_enabled=False, federated_enabled=False)
         run(e, 60)
@@ -97,6 +144,22 @@ class TestSecurity(unittest.TestCase):
         ids = e.summary()["ids"]
         self.assertFalse(math.isnan(ids["detection_s"]))
         self.assertEqual(ids["false_positives"], 0)
+
+    def test_clear_quarantines_resets_sinkhole_and_trust_state(self):
+        e = MeshSimulationEngine(node_count=16, seed=0)
+        run(e, 30)
+        e.run_scenario(4)
+        run(e, 90)
+        self.assertTrue(any(n.is_quarantined for n in e.nodes.values()))
+        e.clear_quarantines()
+        for n in e.nodes.values():
+            self.assertFalse(n.is_sinkhole)
+            self.assertFalse(n.is_quarantined)
+            self.assertEqual(n.anomaly_score, 0.0)
+            self.assertEqual(n.trust, {})
+        self.assertEqual(e.cusum, {})
+        self.assertEqual(e.trust_events, [])
+        self.assertEqual(e.sinkhole_injected_at, {})
 
     def test_detection_time_is_measured_per_sinkhole(self):
         e = MeshSimulationEngine(node_count=16, seed=0)

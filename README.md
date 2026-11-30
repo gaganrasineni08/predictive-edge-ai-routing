@@ -63,7 +63,7 @@ Measured across 6 random seeds × 300 s runs under identical mobility, packet lo
 pip install -r requirements.txt
 
 python3 digital_twin_server.py        # Open http://localhost:8080 (WebSocket on 8765)
-python3 -m unittest discover tests    # Run all 68 Python unit tests
+python3 -m unittest discover tests    # Run all 73 Python unit tests
 python3 benchmark.py --quick          # ~20s benchmark smoke run (full run: python3 benchmark.py)
 ```
 
@@ -98,7 +98,7 @@ The [`app/`](app/) module ports the exact router (`MarlRouter.kt`) onto real And
 | [`digital_twin_server.py`](digital_twin_server.py) & [`web/`](web/) | Real-time HTTP + WebSocket simulator dashboard (`localhost:8080`) |
 | [`app/`](app/) | Native Android Kotlin BLE engine (`MarlRouter.kt`, `MeshEngine.kt`, `BleTransport.kt`) + 3D UI |
 | [`benchmark.py`](benchmark.py) & [`results/`](results/) | Reproducible multi-seed benchmarks, CSV logs, summary tables, and charts |
-| [`tests/`](tests/) | 68 Python unit tests (routing, radio model, FedAvg, CUSUM IDS, triage, server security) |
+| [`tests/`](tests/) | 73 Python unit tests (routing, radio model, FedAvg, CUSUM IDS, triage, server security) |
 | [`tools/`](tools/) | Field CSV log analyzer and DTN / Long Range / Link Prediction evaluation scripts |
 | [`IDEA.md`](IDEA.md) & [`FIELD_TEST.md`](FIELD_TEST.md) | Design notes, honest limitations & trade-offs, and 3–5 phone test instructions |
 
