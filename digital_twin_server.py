@@ -178,9 +178,12 @@ class DigitalTwinServer:
                 self.engine.log_event("CONTROL", f"Triage {state}")
 
             elif action == "set_speed":
-                speed = float(data.get("speed", 1.0))
-                if math.isnan(speed):  # min/max with NaN quietly gave 8x
-                    raise ValueError("speed is NaN")
+                raw_speed = data.get("speed", 1.0)
+                if isinstance(raw_speed, bool):
+                    raise ValueError("speed must be a number, not bool")
+                speed = float(raw_speed)
+                if not math.isfinite(speed):  # min/max with NaN or Inf quietly clamped to bounds
+                    raise ValueError("speed is not finite")
                 self.engine.simulation_speed = max(0.25, min(8.0, speed))
                 self.engine.log_event("CONTROL", f"Speed x{self.engine.simulation_speed:g}")
 

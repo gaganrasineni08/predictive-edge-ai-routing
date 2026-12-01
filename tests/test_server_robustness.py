@@ -61,8 +61,9 @@ class ServerInputTypeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_nan_speed_keeps_previous_speed(self):
         await self._send({"action": "set_speed", "speed": 2})
-        await self._send({"action": "set_speed", "speed": "nan"})
-        self.assertEqual(self.server.engine.simulation_speed, 2.0)
+        for bad in ("nan", "inf", "-inf", True, False):
+            await self._send({"action": "set_speed", "speed": bad})
+            self.assertEqual(self.server.engine.simulation_speed, 2.0)
 
     async def test_scenario_id_given_as_text_still_runs(self):
         await self._send({"action": "run_scenario", "scenario_id": "1"})
