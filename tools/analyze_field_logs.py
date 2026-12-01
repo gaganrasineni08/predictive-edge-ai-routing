@@ -104,6 +104,9 @@ def main():
     lo, hi = a.since, a.until
     if lo is not None and hi is not None and lo > hi:
         ap.error("--since is later than --until, so no rows can be in range")
+    for p in a.paths:
+        if not os.path.exists(p):
+            ap.error(f"path not found: {p}")
     rows = load(a.paths)
     rows = [r for r in rows if (lo is None or r["ts"] >= lo) and (hi is None or r["ts"] <= hi)]
     if not rows:
@@ -166,11 +169,14 @@ def main():
         sos = [m for m in ms if orig[m]["value"].startswith("EMERGENCY_SOS")]
         sos_d = [m for m in sos if m in delivered]
         f = frames[mode]
-        nd = max(1, len(d))
         hops = [int(delivered[m]["hops"]) for m in d if delivered[m]["hops"].isdigit()]
+        per_del = (
+            f"{f['data'] / len(d):.1f} | {f['all'] / len(d):.1f} | {f['bytes'] / len(d):.0f}"
+            if d else "– | – | –"
+        )
         print(f"| {label} | {len(ms)} | {len(d)} | {len(d) / len(ms):.0%} | "
               f"{(f'{len(sos_d) / len(sos):.0%}' if sos else '–')} | {fmt([rtt.get(m) for m in ms])} | {fmt(hops)} | "
-              f"{f['data'] / nd:.1f} | {f['all'] / nd:.1f} | {f['bytes'] / nd:.0f} | {f['fail']} |")
+              f"{per_del} | {f['fail']} |")
     print(f"\nHELLO/encounter traffic (shared by both modes): {hello['all']} frames, {hello['bytes']} bytes.")
 
     print("\n## Battery\n")

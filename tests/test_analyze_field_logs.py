@@ -109,6 +109,30 @@ class AnalyzeFieldLogsTests(unittest.TestCase):
         self.assertEqual(lines, ["- A quarantined S (FALSE POSITIVE)",
                                  "- A quarantined S (true positive, 3s after the attack started)"])
 
+    def test_missing_path_is_a_usage_error_not_a_traceback(self):
+        import contextlib
+        import io
+        missing = os.path.join(self.tmp.name, "does_not_exist.csv")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), unittest.mock.patch("sys.argv", ["x", missing]):
+            with self.assertRaises(SystemExit) as cm:
+                afl.main()
+            self.assertEqual(cm.exception.code, 2)
+            self.assertNotIn("Traceback", err.getvalue())
+
+    def test_zero_deliveries_reports_dashes_for_per_delivered_metrics(self):
+        import contextlib
+        import io
+        p = self._write("zero.csv", "".join([
+            "1000,A,ORIG,M,m1,A,B,,,,,\n",
+            "1100,A,TX_OK,M,m1,A,B,,,50,Data,90\n",
+        ]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), unittest.mock.patch("sys.argv", ["x", p]):
+            afl.main()
+        row = next(ln for ln in out.getvalue().splitlines() if ln.startswith("| MARL |"))
+        self.assertIn("| 1 | 0 | 0% | – | – | – | – | – | – | 0 |", row)
+
 
 if __name__ == "__main__":
     unittest.main()
