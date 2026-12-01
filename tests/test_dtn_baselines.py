@@ -31,6 +31,11 @@ class DtnBaselineTest(unittest.TestCase):
     def test_instant_purge_is_cheaper(self):
         self.assertLess(run("Epidemic", vaccine=True)["tx_per_delivery"], run("Epidemic")["tx_per_delivery"])
 
+    def test_sinkhole_drops_are_recorded_under_attack(self):
+        r = run("Spray-and-Wait (L=8)", traffic_interval=1.5, attack_at=30.0)
+        self.assertGreater(r["sinkhole_drops"], 0)
+        self.assertLessEqual(r["pdr_after_attack"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
